@@ -6,9 +6,15 @@ endif()
 
 project(4JLibs LANGUAGES C CXX)
 
-if(NOT WIN32)
-    message(FATAL_ERROR "4JLibs currently supports Windows builds only.")
+if(WIN32)
+    set(FOURJ_PLATFORM "Windows")
+elseif(UNIX)
+    set(FOURJ_PLATFORM "Linux")
+else()
+    message(FATAL_ERROR "Unsupported platform.")
 endif()
+
+message(STATUS "Building 4JLibs for ${FOURJ_PLATFORM}")
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Use a 64-bit generator/toolchain (x64).")
@@ -30,6 +36,25 @@ if(MSVC)
         $<$<COMPILE_LANGUAGE:C,CXX>:/FS>
         $<$<COMPILE_LANGUAGE:CXX>:/EHsc>
     )
+elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options(
+        -Wall
+        -Wextra
+        -Wno-unused-parameter
+        -Wno-missing-field-initializers
+    )
+endif()
+
+find_package(SDL3 QUIET)
+if(NOT SDL3_FOUND)
+    include(FetchContent)
+    FetchContent_Declare(
+        SDL3
+        GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+        GIT_TAG main
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(SDL3)
 endif()
 
 add_subdirectory(Input)
@@ -49,9 +74,9 @@ install(
 )
 
 install(TARGETS
-    4JLibs.Windows.Input
-    4JLibs.Windows.Profile
-    4JLibs.Windows.Render
-    4JLibs.Windows.Storage
+    4JLibs.${FOURJ_PLATFORM}.Input
+    4JLibs.${FOURJ_PLATFORM}.Profile
+    4JLibs.${FOURJ_PLATFORM}.Render
+    4JLibs.${FOURJ_PLATFORM}.Storage
     ARCHIVE DESTINATION lib/$<CONFIG>
 )

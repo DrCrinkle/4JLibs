@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25 FATAL_ERROR)
 
-project(4JLibs.Windows.Render LANGUAGES C CXX)
+project(4JLibs.${FOURJ_PLATFORM}.Render LANGUAGES C CXX)
 
 set(LIBPNG_SOURCES
     libpng/png.c
@@ -21,16 +21,22 @@ set(LIBPNG_SOURCES
     libpng/pngwutil.c
 )
 
+if(WIN32)
+    set(RENDERER_IMPL_SOURCES
+        RendererCBuff.cpp
+        RendererCore.cpp
+        RendererMatrix.cpp
+        RendererState.cpp
+        RendererTexture.cpp
+        RendererVertex.cpp
+    )
+endif()
+
 add_library(${PROJECT_NAME} STATIC
     ${LIBPNG_SOURCES}
     4J_Render.cpp
     microprofile/microprofile.cpp
-    RendererCBuff.cpp
-    RendererCore.cpp
-    RendererMatrix.cpp
-    RendererState.cpp
-    RendererTexture.cpp
-    RendererVertex.cpp
+    ${RENDERER_IMPL_SOURCES}
     stdafx.cpp
 )
 

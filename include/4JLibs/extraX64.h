@@ -1,8 +1,10 @@
 #pragma once
+#include "Platform.h"
 #include <stdio.h>
 #include <stdarg.h>
 #include <string>
 #include <functional>
+#include <mutex>
 #include <vector>
 
 #define MULTITHREAD_ENABLE
@@ -96,38 +98,30 @@ template <typename T> class XLockFreeStack
 {
 	std::vector<T *> intStack;
 public:
-	XLockFreeStack() {
-#ifdef __ORBIS__
-		OrbisInit();		// For PS4, we need to make sure Ult is set up for the critical sections to be able to initialise
-#endif
-		InitializeCriticalSectionAndSpinCount(&m_cs,5120);
-	}
-	~XLockFreeStack() { DeleteCriticalSection( &m_cs ); }
+	XLockFreeStack() {}
+	~XLockFreeStack() {}
 	void Initialize() {}
 	void Push(T *data)
 	{
-		EnterCriticalSection(&m_cs);
+		std::lock_guard<std::mutex> lock(m_mutex);
 		intStack.push_back(data);
-		LeaveCriticalSection(&m_cs);
 	}
 	T *Pop()
 	{
-		EnterCriticalSection(&m_cs);
+		std::lock_guard<std::mutex> lock(m_mutex);
 		if( intStack.size() )
 		{
 			T* ret = intStack.back();
 			intStack.pop_back();
-			LeaveCriticalSection(&m_cs);
 			return ret;
 		}
 		else
 		{
-			LeaveCriticalSection(&m_cs);
 			return NULL;
 		}
 	}
 private:
-	CRITICAL_SECTION m_cs;
+	std::mutex m_mutex;
 };
 
 void XMemCpy(void *a, const void *b, size_t s);

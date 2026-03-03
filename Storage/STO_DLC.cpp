@@ -25,6 +25,9 @@ SOFTWARE.
 #include "STO_DLC.h"
 #include "STO_Main.h"
 
+#include <filesystem>
+namespace fs = std::filesystem;
+
 XCONTENT_DATA &CDLC::GetDLC(DWORD dw)
 {
     return m_vInstalledDLCs[dw];
@@ -37,8 +40,8 @@ CDLC::CDLC(void) : m_vInstalledDLCs(), m_szMountPath(), m_vDLCDriveMappings()
     dwordC0 = 0;
     m_iHasNewMountedDLCs = false; // @Patoke fix
 
-    ZeroMemory(m_szDLCProductCode, sizeof(m_szDLCProductCode));
-    ZeroMemory(m_szProductUpgradeKey, sizeof(m_szProductUpgradeKey));
+    memset(m_szDLCProductCode, 0, sizeof(m_szDLCProductCode));
+    memset(m_szProductUpgradeKey, 0, sizeof(m_szProductUpgradeKey));
 }
 
 C4JStorage::EDLCStatus CDLC::GetOffers(int iPad, int (*Func)(LPVOID, int, DWORD, int), LPVOID lpParam, DWORD dwOfferTypesBitmask)
@@ -63,61 +66,35 @@ C4JStorage::EDLCStatus CDLC::GetInstalledDLC(int iPad, int (*Func)(LPVOID, int, 
     m_iHasNewInstalledDLCs = true;
 
     bool ret = false;
-    DWORD atts = GetFileAttributesA("Windows64Media/DLC");
-    if (atts == -1)
+    bool validDir = false;
+    if (fs::exists("Windows64Media/DLC") && fs::is_directory("Windows64Media/DLC"))
     {
-        atts = GetFileAttributesA("Windows64/DLC");
+        validDir = true;
+    }
+    else if (fs::exists("Windows64/DLC") && fs::is_directory("Windows64/DLC"))
+    {
+        validDir = true;
         ret = true;
     }
 
-    bool validDir = atts != -1 && (atts & FILE_ATTRIBUTE_DIRECTORY);
     if (!validDir)
     {
         InternalStorageManager.DebugPrintf("No DLC directory, can't have any DLC installed\n");
         return C4JStorage::EDLC_Error;
     }
 
-    _WIN32_FIND_DATAA hFind;
-    HANDLE hFindFile;
-    if (ret)
+    fs::path dlcDir = ret ? "Windows64/DLC" : "Windows64Media/DLC";
+    for (const auto &entry : fs::directory_iterator(dlcDir))
     {
-        hFindFile = FindFirstFileA("Windows64/DLC/*", &hFind);
-    }
-    else
-    {
-        hFindFile = FindFirstFileA("Windows64Media/DLC/*", &hFind);
-    }
-
-    if (hFindFile != (HANDLE)-1LL)
-    {
-        do
+        if (entry.is_directory() && entry.path().filename().string()[0] != '.')
         {
-            atts = hFind.dwFileAttributes;
-
-            bool isArt = hFind.dwFileAttributes != -1 && (hFind.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY);
-            if (isArt && hFind.cFileName[0] != '.')
-            {
-                XCONTENT_DATA data;
-
-                if (ret)
-                {
-                    sprintf(data.szFileName, "Windows64/DLC/%s", hFind.cFileName);
-                }
-                else
-                {
-                    sprintf(data.szFileName, "Windows64Media/DLC/%s", hFind.cFileName);
-                }
-
-                swprintf(data.szDisplayName, 256, L"%hs", hFind.cFileName);
-                int displayNameLen = wcslen(data.szDisplayName);
-
-                data.DeviceID = 0;
-                data.dwContentType = 0;
-
-                AddInstalled(&data);
-            }
-        } while (FindNextFileA(hFindFile, &hFind));
-        FindClose(hFindFile);
+            XCONTENT_DATA data;
+            snprintf(data.szFileName, sizeof(data.szFileName), "%s", entry.path().string().c_str());
+            swprintf(data.szDisplayName, 256, L"%hs", entry.path().filename().string().c_str());
+            data.DeviceID = 0;
+            data.dwContentType = 0;
+            AddInstalled(&data);
+        }
     }
 
     return C4JStorage::EDLC_Idle;
@@ -174,26 +151,14 @@ DWORD CDLC::UnmountInstalledDLC(LPCSTR szMountDrive)
 
 void CDLC::GetMountedDLCFileList(const char *szMountDrive, std::vector<std::string> &fileList)
 {
-    char *dlcdirPath = new char[256];
-    sprintf(dlcdirPath, "%s/*", m_vInstalledDLCs[m_uiCurrentMappedDLC].szFileName);
-
-    _WIN32_FIND_DATAA atts;
-    HANDLE hFind = FindFirstFileA(dlcdirPath, &atts);
-    if (hFind != (HANDLE)-1LL)
+    fs::path searchDir = m_vInstalledDLCs[m_uiCurrentMappedDLC].szFileName;
+    for (const auto &entry : fs::directory_iterator(searchDir))
     {
-        do
+        if (!entry.is_directory())
         {
-            if (atts.dwFileAttributes == -1 || (atts.dwFileAttributes & 0x10) != 0x10)
-            {
-                char dir[256];
-                sprintf(dir, "%s/%s", m_vInstalledDLCs[m_uiCurrentMappedDLC].szFileName, atts.cFileName);
-
-                fileList.push_back(dir);
-            }
-        } while (FindNextFileA(hFind, &atts));
-        FindClose(hFind);
+            fileList.push_back(entry.path().string());
+        }
     }
-    delete[] dlcdirPath;
 }
 
 std::string CDLC::GetMountedPath(std::string szMount)

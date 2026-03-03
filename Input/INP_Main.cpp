@@ -61,10 +61,11 @@ void CInput::Initialise(int iInputStateC, unsigned char ucMapC, unsigned char uc
     m_iHalfRange = m_iEffectiveRange / 2;
     m_fEffectiveRange = (float)m_iEffectiveRange;
 
+    SDL_Init(SDL_INIT_GAMEPAD);
+
     for (int i = 0; i < MAX_JOYPADS; i++)
     {
-        m_Joypads[i].m_pInputStates = new XINPUT_STATE[m_ucInputStateC];
-        m_Joypads[i].m_ucInputStateIndex = -1;
+        m_Joypads[i].m_pGamepad = nullptr;
         m_Joypads[i].m_pfLeftThumbXAxisMap = &m_Joypads[i].m_fNormalizedLeftThumbX;
         m_Joypads[i].m_pfLeftThumbYAxisMap = &m_Joypads[i].m_fNormalizedLeftThumbY;
         m_Joypads[i].m_pfRightThumbXAxisMap = &m_Joypads[i].m_fNormalizedRightThumbX;
@@ -97,161 +98,74 @@ void CInput::Tick(void)
 
 void CInput::SetJoypadValues(JOYPAD *pThisPad)
 {
-    XINPUT_GAMEPAD *pGamePad = &pThisPad->m_pInputStates[pThisPad->m_ucInputStateIndex].Gamepad;
+    SDL_Gamepad *pad = pThisPad->m_pGamepad;
+    if (!pad) return;
 
-    if (pGamePad->bLeftTrigger > 0x7Fu)
-    {
-        pThisPad->m_uiButtons |= _360_JOY_BUTTON_LT;
-    }
-    if (pGamePad->bRightTrigger > 0x7Fu)
-    {
-        pThisPad->m_uiButtons |= _360_JOY_BUTTON_RT;
-    }
-
-    if ((pGamePad->wButtons & XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0)
-    {
-        pThisPad->m_uiButtons |= _360_JOY_BUTTON_RB;
-    }
-    if ((pGamePad->wButtons & XINPUT_GAMEPAD_LEFT_SHOULDER) != 0)
-    {
-        pThisPad->m_uiButtons |= _360_JOY_BUTTON_LB;
-    }
-
-    if ((pGamePad->wButtons & XINPUT_GAMEPAD_A) != 0)
-    {
+    // Buttons
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_SOUTH))
         pThisPad->m_uiButtons |= _360_JOY_BUTTON_A;
-    }
-    if ((pGamePad->wButtons & XINPUT_GAMEPAD_B) != 0)
-    {
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_EAST))
         pThisPad->m_uiButtons |= _360_JOY_BUTTON_B;
-    }
-
-    if ((pGamePad->wButtons & XINPUT_GAMEPAD_X) != 0)
-    {
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_WEST))
         pThisPad->m_uiButtons |= _360_JOY_BUTTON_X;
-    }
-    if ((pGamePad->wButtons & XINPUT_GAMEPAD_Y) != 0)
-    {
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_NORTH))
         pThisPad->m_uiButtons |= _360_JOY_BUTTON_Y;
-    }
-
-    if ((pGamePad->wButtons & XINPUT_GAMEPAD_START) != 0)
-    {
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_START))
         pThisPad->m_uiButtons |= _360_JOY_BUTTON_START;
-    }
-    if ((pGamePad->wButtons & XINPUT_GAMEPAD_BACK) != 0)
-    {
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK))
         pThisPad->m_uiButtons |= _360_JOY_BUTTON_BACK;
-    }
-
-    if ((pGamePad->wButtons & XINPUT_GAMEPAD_LEFT_THUMB) != 0)
-    {
-        pThisPad->m_uiButtons |= _360_JOY_BUTTON_RTHUMB;
-    }
-    if ((pGamePad->wButtons & XINPUT_GAMEPAD_RIGHT_THUMB) != 0)
-    {
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER))
+        pThisPad->m_uiButtons |= _360_JOY_BUTTON_RB;
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER))
+        pThisPad->m_uiButtons |= _360_JOY_BUTTON_LB;
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_LEFT_STICK))
         pThisPad->m_uiButtons |= _360_JOY_BUTTON_LTHUMB;
-    }
-
-    if ((pGamePad->wButtons & XINPUT_GAMEPAD_DPAD_UP) != 0)
-    {
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK))
+        pThisPad->m_uiButtons |= _360_JOY_BUTTON_RTHUMB;
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP))
         pThisPad->m_uiButtons |= _360_JOY_BUTTON_DPAD_UP;
-    }
-    if ((pGamePad->wButtons & XINPUT_GAMEPAD_DPAD_DOWN) != 0)
-    {
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN))
         pThisPad->m_uiButtons |= _360_JOY_BUTTON_DPAD_DOWN;
-    }
-    if ((pGamePad->wButtons & XINPUT_GAMEPAD_DPAD_LEFT) != 0)
-    {
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT))
         pThisPad->m_uiButtons |= _360_JOY_BUTTON_DPAD_LEFT;
-    }
-    if ((pGamePad->wButtons & XINPUT_GAMEPAD_DPAD_RIGHT) != 0)
-    {
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT))
         pThisPad->m_uiButtons |= _360_JOY_BUTTON_DPAD_RIGHT;
-    }
 
-    if (pGamePad->sThumbLX > m_iHalfRange + m_iDeadzone)
-    {
-        pThisPad->m_uiButtons |= _360_JOY_BUTTON_LSTICK_RIGHT;
-    }
-    if (pGamePad->sThumbLX < -m_iDeadzone - m_iHalfRange)
-    {
-        pThisPad->m_uiButtons |= _360_JOY_BUTTON_LSTICK_LEFT;
-    }
+    // Triggers (SDL range: 0-32767, XInput range: 0-255)
+    int16_t lt = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+    int16_t rt = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+    pThisPad->m_ucLeftTriggerState = static_cast<unsigned char>(lt >> 7);
+    pThisPad->m_ucRightTriggerState = static_cast<unsigned char>(rt >> 7);
+    if (lt > 0x3FFF) pThisPad->m_uiButtons |= _360_JOY_BUTTON_LT;
+    if (rt > 0x3FFF) pThisPad->m_uiButtons |= _360_JOY_BUTTON_RT;
 
-    if (pGamePad->sThumbRY < -m_iDeadzone - m_iHalfRange)
-    {
-        pThisPad->m_uiButtons |= _360_JOY_BUTTON_RSTICK_DOWN;
-    }
-    if (pGamePad->sThumbRY > m_iHalfRange + m_iDeadzone)
-    {
-        pThisPad->m_uiButtons |= _360_JOY_BUTTON_RSTICK_UP;
-    }
-    if (pGamePad->sThumbRX > m_iHalfRange + m_iDeadzone)
-    {
-        pThisPad->m_uiButtons |= _360_JOY_BUTTON_RSTICK_RIGHT;
-    }
-    if (pGamePad->sThumbRX < -m_iDeadzone - m_iHalfRange)
-    {
-        pThisPad->m_uiButtons |= _360_JOY_BUTTON_RSTICK_LEFT;
-    }
+    // Analog sticks (SDL range: -32768 to 32767, same as XInput)
+    short sThumbLX = static_cast<short>(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX));
+    short sThumbLY = static_cast<short>(-SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY)); // SDL Y is inverted vs XInput
+    short sThumbRX = static_cast<short>(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTX));
+    short sThumbRY = static_cast<short>(-SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY));
 
-    if (pGamePad->sThumbLY < -m_iDeadzone - m_iHalfRange)
-    {
-        pThisPad->m_uiButtons |= _360_JOY_BUTTON_LSTICK_DOWN;
-    }
-    if (pGamePad->sThumbLY > m_iHalfRange + m_iDeadzone)
-    {
-        pThisPad->m_uiButtons |= _360_JOY_BUTTON_LSTICK_UP;
-    }
+    // Digital stick directions
+    if (sThumbLX > m_iHalfRange + m_iDeadzone) pThisPad->m_uiButtons |= _360_JOY_BUTTON_LSTICK_RIGHT;
+    if (sThumbLX < -m_iDeadzone - m_iHalfRange) pThisPad->m_uiButtons |= _360_JOY_BUTTON_LSTICK_LEFT;
+    if (sThumbRY < -m_iDeadzone - m_iHalfRange) pThisPad->m_uiButtons |= _360_JOY_BUTTON_RSTICK_DOWN;
+    if (sThumbRY > m_iHalfRange + m_iDeadzone) pThisPad->m_uiButtons |= _360_JOY_BUTTON_RSTICK_UP;
+    if (sThumbRX > m_iHalfRange + m_iDeadzone) pThisPad->m_uiButtons |= _360_JOY_BUTTON_RSTICK_RIGHT;
+    if (sThumbRX < -m_iDeadzone - m_iHalfRange) pThisPad->m_uiButtons |= _360_JOY_BUTTON_RSTICK_LEFT;
+    if (sThumbLY < -m_iDeadzone - m_iHalfRange) pThisPad->m_uiButtons |= _360_JOY_BUTTON_LSTICK_DOWN;
+    if (sThumbLY > m_iHalfRange + m_iDeadzone) pThisPad->m_uiButtons |= _360_JOY_BUTTON_LSTICK_UP;
 
-    pThisPad->m_ucLeftTriggerState = pGamePad->bLeftTrigger;
-    pThisPad->m_ucRightTriggerState = pGamePad->bRightTrigger;
+    // Deadzone-applied analog values
+    auto applyDeadzone = [this](short val) -> int {
+        if (val > m_iDeadzone) return val - m_iDeadzone;
+        if (val < -m_iDeadzone) return val + m_iDeadzone;
+        return 0;
+    };
 
-    if (pGamePad->sThumbRX <= m_iDeadzone)
-    {
-        if (pGamePad->sThumbRX >= -m_iDeadzone)
-            pThisPad->m_iRightThumbX = 0;
-        else
-            pThisPad->m_iRightThumbX = m_iDeadzone + pGamePad->sThumbRX;
-    }
-    else
-    {
-        pThisPad->m_iRightThumbX = pGamePad->sThumbRX - m_iDeadzone;
-    }
-    if (pGamePad->sThumbRY <= m_iDeadzone)
-    {
-        if (pGamePad->sThumbRY >= -m_iDeadzone)
-            pThisPad->m_iRightThumbY = 0;
-        else
-            pThisPad->m_iRightThumbY = m_iDeadzone + pGamePad->sThumbRY;
-    }
-    else
-    {
-        pThisPad->m_iRightThumbY = pGamePad->sThumbRY - m_iDeadzone;
-    }
-    if (pGamePad->sThumbLX <= m_iDeadzone)
-    {
-        if (pGamePad->sThumbLX >= -m_iDeadzone)
-            pThisPad->m_iLeftThumbX = 0;
-        else
-            pThisPad->m_iLeftThumbX = m_iDeadzone + pGamePad->sThumbLX;
-    }
-    else
-    {
-        pThisPad->m_iLeftThumbX = pGamePad->sThumbLX - m_iDeadzone;
-    }
-    if (pGamePad->sThumbLY <= m_iDeadzone)
-    {
-        if (pGamePad->sThumbLY >= -m_iDeadzone)
-            pThisPad->m_iLeftThumbY = 0;
-        else
-            pThisPad->m_iLeftThumbY = m_iDeadzone + pGamePad->sThumbLY;
-    }
-    else
-    {
-        pThisPad->m_iLeftThumbY = pGamePad->sThumbLY - m_iDeadzone;
-    }
+    pThisPad->m_iLeftThumbX = applyDeadzone(sThumbLX);
+    pThisPad->m_iLeftThumbY = applyDeadzone(sThumbLY);
+    pThisPad->m_iRightThumbX = applyDeadzone(sThumbRX);
+    pThisPad->m_iRightThumbY = applyDeadzone(sThumbRY);
 
     pThisPad->m_iNormalizedLeftThumbX = pThisPad->m_iLeftThumbX / m_iEffectiveRange;
     pThisPad->m_iNormalizedLeftThumbY = pThisPad->m_iLeftThumbY / m_iEffectiveRange;
@@ -580,13 +494,8 @@ void CInput::SetDebugSequence(const char *chSequenceA, int (*Func)(LPVOID), LPVO
 
 FLOAT CInput::GetIdleSeconds(int iPad)
 {
-    LARGE_INTEGER qwDeltaTime;
-    QueryPerformanceCounter(&qwDeltaTime);
-
-    LARGE_INTEGER fElapsedTime = this->m_LastActivityTime[iPad];
-    uint64_t qwNewTime = qwDeltaTime.QuadPart - fElapsedTime.QuadPart;
-
-    return this->m_fTickToSeconds * (qwDeltaTime.LowPart - fElapsedTime.LowPart);
+    auto now = std::chrono::steady_clock::now();
+    return std::chrono::duration<float>(now - m_LastActivityTime[iPad]).count();
 }
 
 bool CInput::UpdateJoypads()
@@ -596,7 +505,6 @@ bool CInput::UpdateJoypads()
     for (int i = 0; i < MAX_JOYPADS; i++)
     {
         JOYPAD *pThisPad = &m_Joypads[i];
-
         pThisPad->m_uiOldButtons = pThisPad->m_uiButtons;
         pThisPad->m_uiButtons = 0;
         pThisPad->m_iRightThumbY = 0;
@@ -607,27 +515,39 @@ bool CInput::UpdateJoypads()
         pThisPad->m_ucRightTriggerState = 0;
     }
 
+    SDL_UpdateGamepads();
+
+    int count = 0;
+    SDL_JoystickID *joystickIDs = SDL_GetGamepads(&count);
+
     for (int i = 0; i < MAX_JOYPADS; i++)
     {
         if (!m_Joypads[i].m_bIsDisabled)
         {
             JOYPAD *pThisPad = &m_Joypads[i];
-
             bool bOldIsConnected = pThisPad->m_bIsConnected;
 
-            pThisPad->m_ucInputStateIndex = pThisPad->m_ucInputStateIndex++;
-            if (pThisPad->m_ucInputStateIndex == m_ucInputStateC)
+            // Check if this pad slot has a connected gamepad
+            if (i < count && joystickIDs)
             {
-                pThisPad->m_ucInputStateIndex = 0;
+                if (!pThisPad->m_pGamepad)
+                {
+                    pThisPad->m_pGamepad = SDL_OpenGamepad(joystickIDs[i]);
+                }
+                pThisPad->m_bIsConnected = (pThisPad->m_pGamepad != nullptr);
+            }
+            else
+            {
+                if (pThisPad->m_pGamepad)
+                {
+                    SDL_CloseGamepad(pThisPad->m_pGamepad);
+                    pThisPad->m_pGamepad = nullptr;
+                }
+                pThisPad->m_bIsConnected = false;
             }
 
-            pThisPad->m_bIsConnected = XInputGetState(i, &pThisPad->m_pInputStates[pThisPad->m_ucInputStateIndex]) == 0;
-
-            bool bWasConnected = bOldIsConnected && !pThisPad->m_bIsConnected;
-            pThisPad->m_bWasConnected = bWasConnected;
-
-            bool bHasConnected = !bOldIsConnected && pThisPad->m_bIsConnected;
-            pThisPad->m_bHasConnected = bHasConnected;
+            pThisPad->m_bWasConnected = bOldIsConnected && !pThisPad->m_bIsConnected;
+            pThisPad->m_bHasConnected = !bOldIsConnected && pThisPad->m_bIsConnected;
 
             if (pThisPad->m_bIsConnected)
             {
@@ -653,39 +573,30 @@ bool CInput::UpdateJoypads()
                 ClearJoypadValues(pThisPad);
             }
 
+            // Debug sequence check (same as before)
             if (m_pDebugSequenceFn && (pThisPad->m_uiButtonsPressed & (_360_JOY_BUTTON_A | _360_JOY_BUTTON_B | _360_JOY_BUTTON_X | _360_JOY_BUTTON_Y |
                                                                        _360_JOY_BUTTON_RB | _360_JOY_BUTTON_LB)) != 0)
             {
                 char chSeq;
-
                 if ((pThisPad->m_uiButtonsPressed & _360_JOY_BUTTON_A) == _360_JOY_BUTTON_A)
-                {
                     chSeq = 'A';
-                }
                 else if ((pThisPad->m_uiButtonsPressed & _360_JOY_BUTTON_B) == _360_JOY_BUTTON_B)
-                {
                     chSeq = 'B';
-                }
                 else if ((pThisPad->m_uiButtonsPressed & _360_JOY_BUTTON_X) == _360_JOY_BUTTON_X)
-                {
                     chSeq = 'X';
-                }
                 else if ((pThisPad->m_uiButtonsPressed & _360_JOY_BUTTON_Y) == _360_JOY_BUTTON_Y)
-                {
                     chSeq = 'Y';
-                }
                 else if ((pThisPad->m_uiButtonsPressed & _360_JOY_BUTTON_LB) == _360_JOY_BUTTON_LB)
-                {
                     chSeq = 'L';
-                }
                 else if ((pThisPad->m_uiButtonsPressed & _360_JOY_BUTTON_RB) == _360_JOY_BUTTON_RB)
-                {
                     chSeq = 'R';
-                }
+                else
+                    chSeq = 0;
 
-                if (m_sDebugSequenceName[m_uiDebugSequenceIndex] == chSeq)
+                if (chSeq && m_sDebugSequenceName[m_uiDebugSequenceIndex] == chSeq)
                 {
-                    if (!m_sDebugSequenceName[m_uiDebugSequenceIndex++])
+                    m_uiDebugSequenceIndex++;
+                    if (!m_sDebugSequenceName[m_uiDebugSequenceIndex])
                     {
                         m_uiDebugSequenceIndex = 0;
                         (m_pDebugSequenceFn)(m_pDebugSequenceParam);
@@ -699,6 +610,7 @@ bool CInput::UpdateJoypads()
         }
     }
 
+    SDL_free(joystickIDs);
     return true;
 }
 
@@ -725,38 +637,29 @@ void CInput::ClearJoypadValues(JOYPAD *pThisPad)
 
 void CInput::InitTime(void)
 {
-    LARGE_INTEGER qwTicksPerSec;
-    QueryPerformanceFrequency(&qwTicksPerSec);
-
-    m_fTickToSeconds = 1.0 / (float)(int)qwTicksPerSec.LowPart;
     for (int i = 0; i < MAX_JOYPADS; i++)
     {
-        m_LastActivityTime[i].QuadPart = 0;
+        m_LastActivityTime[i] = std::chrono::steady_clock::time_point{};
     }
 }
 
 void CInput::GetStartTime(int iPad, int iKey)
 {
-    QueryPerformanceCounter(&m_Timers[iPad][iKey].m_qwStartTime);
-
-    m_Timers[iPad][iKey].m_qwTotalHoldTicks.QuadPart = 0;
+    auto now = std::chrono::steady_clock::now();
+    m_Timers[iPad][iKey].m_startTime = now;
+    m_Timers[iPad][iKey].m_totalHoldDuration = std::chrono::steady_clock::duration::zero();
     m_Timers[iPad][iKey].m_fTotalHoldTime = 0;
     m_Timers[iPad][iKey].m_fLastRepeatTime = 0;
     m_Timers[iPad][iKey].m_bInitialPressHandled = false;
-
-    m_LastActivityTime[iPad].QuadPart = m_Timers[iPad][iKey].m_qwStartTime.QuadPart;
+    m_LastActivityTime[iPad] = now;
 }
 
 void CInput::UpdateTime(int iPad, int iKey)
 {
-    LARGE_INTEGER qwDeltaTime;
-    QueryPerformanceCounter(&qwDeltaTime);
-
-    uint64_t qwNewTime = qwDeltaTime.QuadPart - m_Timers[iPad][iKey].m_qwStartTime.QuadPart;
-    m_Timers[iPad][iKey].m_qwTotalHoldTicks.QuadPart += qwNewTime;
-
-    m_Timers[iPad][iKey].m_qwStartTime = qwDeltaTime;
-    m_Timers[iPad][iKey].m_fTotalHoldTime = m_Timers[iPad][iKey].m_fTotalHoldTime + (m_fTickToSeconds * qwNewTime);
-
-    m_LastActivityTime[iPad].QuadPart = m_Timers[iPad][iKey].m_qwStartTime.QuadPart;
+    auto now = std::chrono::steady_clock::now();
+    auto delta = now - m_Timers[iPad][iKey].m_startTime;
+    m_Timers[iPad][iKey].m_totalHoldDuration += delta;
+    m_Timers[iPad][iKey].m_startTime = now;
+    m_Timers[iPad][iKey].m_fTotalHoldTime += std::chrono::duration<float>(delta).count();
+    m_LastActivityTime[iPad] = now;
 }

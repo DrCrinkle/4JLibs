@@ -35,7 +35,7 @@ public:
     void Tick(void);
     unsigned int CRC(unsigned char *buf, int len);
     void MakeCRCTable(void);
-    unsigned int UpdateCRC(unsigned int crc, unsigned __int8 *buf, int len);
+    unsigned int UpdateCRC(unsigned int crc, unsigned char *buf, int len);
     void DebugPrintf(const char *szFormat, ...);
 
     BYTE gap0[8];

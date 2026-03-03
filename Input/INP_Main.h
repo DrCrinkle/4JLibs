@@ -23,6 +23,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
+#include <SDL3/SDL.h>
+#include <chrono>
+
 #include "INP_ForceFeedback.h"
 #include "INP_Keyboard.h"
 
@@ -72,8 +75,7 @@ public:
         BYTE *m_pucRightTriggerAxisMap;
 
         unsigned char m_ucMappingValue;
-        unsigned char m_ucInputStateIndex;
-        XINPUT_STATE *m_pInputStates;
+        SDL_Gamepad *m_pGamepad;
     };
 
     struct JOYPADS
@@ -82,8 +84,8 @@ public:
 
     struct TimeInfo
     {
-        LARGE_INTEGER m_qwStartTime;
-        LARGE_INTEGER m_qwTotalHoldTicks;
+        std::chrono::steady_clock::time_point m_startTime;
+        std::chrono::steady_clock::duration m_totalHoldDuration;
         float m_fTotalHoldTime;
         float m_fLastRepeatTime;
         bool m_bInitialPressHandled;
@@ -166,12 +168,11 @@ public:
     CForceFeedback m_ForceFeedback;
     CKeyboard m_Keyboard;
 
-    float m_fTickToSeconds;
     float m_fRepeatDelaySecs;
     float m_fRepeatRateSecs;
 
     TimeInfo m_Timers[MAX_JOYPADS][24];
-    LARGE_INTEGER m_LastActivityTime[MAX_JOYPADS];
+    std::chrono::steady_clock::time_point m_LastActivityTime[MAX_JOYPADS];
 
     char *m_sDebugSequenceName;
     unsigned int m_uiDebugSequenceIndex;

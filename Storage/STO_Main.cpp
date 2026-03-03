@@ -66,7 +66,7 @@ void CStorage::MakeCRCTable(void)
     m_bHasCRCTable = true;
 }
 
-unsigned int CStorage::UpdateCRC(unsigned int crc, unsigned __int8 *buf, int len)
+unsigned int CStorage::UpdateCRC(unsigned int crc, unsigned char *buf, int len)
 {
     if (!m_bHasCRCTable)
     {
@@ -75,7 +75,7 @@ unsigned int CStorage::UpdateCRC(unsigned int crc, unsigned __int8 *buf, int len
 
     for (int c = 0; c < len; ++c)
     {
-        crc = (crc >> 8) ^ m_CRCTable[(unsigned __int8)(buf[c] ^ crc)];
+        crc = (crc >> 8) ^ m_CRCTable[(unsigned char)(buf[c] ^ crc)];
     }
 
     return crc;

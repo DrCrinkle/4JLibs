@@ -26,8 +26,12 @@ SOFTWARE.
 
 #include "4JLibs/Platform.h"
 
+#ifdef _WIN32
 #include <d3d11.h>
 #include <d3d11_1.h>
 #include <DirectXMath.h>
+#else
+#include "4JLibs/D3D11Stubs.h"
+#endif
 
 #endif //PCH_H

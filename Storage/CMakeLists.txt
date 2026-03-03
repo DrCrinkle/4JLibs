@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25 FATAL_ERROR)
 
-project(4JLibs.Windows.Storage LANGUAGES CXX)
+project(4JLibs.${FOURJ_PLATFORM}.Storage LANGUAGES CXX)
 
 add_library(${PROJECT_NAME} STATIC
     4J_Storage.cpp

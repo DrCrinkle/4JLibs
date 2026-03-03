@@ -24,25 +24,28 @@ SOFTWARE.
 
 #include "STO_SaveGame.h"
 
+#include <filesystem>
+#include <fstream>
+#include <chrono>
+#include <ctime>
+namespace fs = std::filesystem;
+
 CSaveGame::CSaveGame()
 {
     m_pSaveData = nullptr;
     m_uiSaveSize = 0;
     m_bIsSafeDisabled = false;
 
-    ZeroMemory(m_szSaveUniqueName, sizeof(m_szSaveUniqueName));
-    ZeroMemory(m_szSaveTitle, sizeof(m_szSaveTitle));
+    memset(m_szSaveUniqueName, 0, sizeof(m_szSaveUniqueName));
+    memset(m_szSaveTitle, 0, sizeof(m_szSaveTitle));
 
     m_pSaveDetails = nullptr;
     m_bHasSaveDetails = false;
 
-    GetCurrentDirectoryA(sizeof(m_szSaveUniqueName), m_szSaveUniqueName);
+    auto curPath = fs::current_path();
+    snprintf(m_szSaveUniqueName, sizeof(m_szSaveUniqueName), "%s", curPath.string().c_str());
 
-    char dirName[256];
-    char curDir[256];
-    GetCurrentDirectoryA(sizeof(dirName), dirName);
-    sprintf(curDir, "%s/Windows64/GameHDD/", dirName);
-    CreateDirectoryA(curDir, 0);
+    fs::create_directories(fs::current_path() / "Windows64" / "GameHDD");
 }
 
 void CSaveGame::SetSaveDisabled(bool bDisable)
@@ -65,9 +68,6 @@ void CSaveGame::ResetSaveData()
 C4JStorage::ESaveGameState CSaveGame::GetSavesInfo(int iPad, int (*Func)(LPVOID lpParam, SAVE_DETAILS *pSaveDetails, const bool), LPVOID lpParam,
                                                    char *pszSavePackName)
 {
-    WIN32_FIND_DATAA findFileData;
-    WIN32_FILE_ATTRIBUTE_DATA fileInfoBuffer;
-
     if (!m_pSaveDetails)
     {
         m_pSaveDetails = new SAVE_DETAILS();
@@ -78,28 +78,23 @@ C4JStorage::ESaveGameState CSaveGame::GetSavesInfo(int iPad, int (*Func)(LPVOID 
     m_pSaveDetails->SaveInfoA = nullptr;
     m_pSaveDetails->iSaveC = 0;
 
-    char dirName[256];
-    char curDir[256];
-    GetCurrentDirectoryA(sizeof(dirName), dirName);
-    sprintf(curDir, "%s\\Windows64\\GameHDD\\*", dirName);
+    auto curDir = fs::current_path();
+    fs::path saveDir = curDir / "Windows64" / "GameHDD";
 
     int resultCount = 0;
-    HANDLE h = FindFirstFileExA(curDir, FindExInfoStandard, &findFileData, FindExSearchLimitToDirectories, 0, 0);
-    if (h == INVALID_HANDLE_VALUE)
+    if (fs::exists(saveDir) && fs::is_directory(saveDir))
     {
-        DWORD error = GetLastError();
-        printf("Error finding save dirs: 0x%08lx\n", error);
-    }
-    else
-    {
-        do
+        for (const auto &entry : fs::directory_iterator(saveDir))
         {
-            if ((findFileData.dwFileAttributes & 0x10) != 0)
+            if (entry.is_directory())
             {
                 resultCount++;
             }
-        } while (FindNextFileA(h, &findFileData));
-        FindClose(h);
+        }
+    }
+    else
+    {
+        printf("Error finding save dirs: directory does not exist\n");
     }
 
     if (resultCount > 0)
@@ -109,26 +104,30 @@ C4JStorage::ESaveGameState CSaveGame::GetSavesInfo(int iPad, int (*Func)(LPVOID 
 
         m_pSaveDetails->iSaveC = 0;
         int i = 0;
-        HANDLE fi = FindFirstFileExA(curDir, FindExInfoStandard, &findFileData, FindExSearchLimitToDirectories, 0, 0);
-        if (fi != INVALID_HANDLE_VALUE)
+        for (const auto &entry : fs::directory_iterator(saveDir))
         {
-            do
+            if (entry.is_directory())
             {
-                if ((findFileData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0 && strcmp(findFileData.cFileName, ".") &&
-                    strcmp(findFileData.cFileName, ".."))
+                std::string filename = entry.path().filename().string();
+                snprintf(m_pSaveDetails->SaveInfoA[i].UTF8SaveFilename,
+                         sizeof(m_pSaveDetails->SaveInfoA[i].UTF8SaveFilename),
+                         "%s", filename.c_str());
+                snprintf(m_pSaveDetails->SaveInfoA[i].UTF8SaveTitle,
+                         sizeof(m_pSaveDetails->SaveInfoA[i].UTF8SaveTitle),
+                         "%s", filename.c_str());
+
+                fs::path saveFilePath = entry.path() / "saveData.ms";
+                if (fs::exists(saveFilePath))
                 {
-                    strcpy_s(m_pSaveDetails->SaveInfoA[i].UTF8SaveFilename, findFileData.cFileName);
-                    strcpy_s(m_pSaveDetails->SaveInfoA[i].UTF8SaveTitle, findFileData.cFileName);
-
-                    char fileName[280];
-                    sprintf(fileName, "%s\\Windows64\\GameHDD\\%s\\saveData.ms", dirName, findFileData.cFileName);
-
-                    GetFileAttributesExA(fileName, GetFileExInfoStandard, &fileInfoBuffer);
-                    m_pSaveDetails->SaveInfoA[i++].metaData.dataSize = fileInfoBuffer.nFileSizeLow;
-                    m_pSaveDetails->iSaveC++;
+                    m_pSaveDetails->SaveInfoA[i].metaData.dataSize = static_cast<unsigned int>(fs::file_size(saveFilePath));
                 }
-            } while (FindNextFileA(fi, &findFileData));
-            FindClose(fi);
+                else
+                {
+                    m_pSaveDetails->SaveInfoA[i].metaData.dataSize = 0;
+                }
+                i++;
+                m_pSaveDetails->iSaveC++;
+            }
         }
     }
 
@@ -184,24 +183,17 @@ C4JStorage::ESaveGameState CSaveGame::LoadSaveData(PSAVE_INFO pSaveInfo, int (*F
     m_pSaveData = malloc(pSaveInfo->metaData.dataSize);
     m_uiSaveSize = pSaveInfo->metaData.dataSize;
 
-    char dirName[256];
-    char curDir[256];
-    char fileName[280];
-    GetCurrentDirectoryA(sizeof(curDir), curDir);
-    sprintf(dirName, "%s/Windows64/GameHDD/%s", curDir, m_szSaveUniqueName);
-    CreateDirectoryA(dirName, 0);
-    sprintf(fileName, "%s/saveData.ms", dirName);
-
-    HANDLE h = CreateFileA(fileName, GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    auto curDir = fs::current_path();
+    fs::path dirPath = curDir / "Windows64" / "GameHDD" / m_szSaveUniqueName;
+    fs::create_directories(dirPath);
+    fs::path filePath = dirPath / "saveData.ms";
 
     bool success = false;
-    if (h != INVALID_HANDLE_VALUE)
+    std::ifstream file(filePath, std::ios::binary);
+    if (file.is_open())
     {
-        DWORD bytesRead = 0;
-        BOOL res = ReadFile(h, m_pSaveData, m_uiSaveSize, &bytesRead, 0);
-        _ASSERT(res && bytesRead == m_uiSaveSize);
-        CloseHandle(h);
-        success = true;
+        file.read(static_cast<char*>(m_pSaveData), m_uiSaveSize);
+        success = (file.gcount() == static_cast<std::streamsize>(m_uiSaveSize));
     }
 
     if (Func)
@@ -266,21 +258,13 @@ void CSaveGame::SetSaveImages(PBYTE pbThumbnail, DWORD dwThumbnailBytes, PBYTE p
 
 C4JStorage::ESaveGameState CSaveGame::SaveSaveData(int (*Func)(LPVOID, const bool), LPVOID lpParam)
 {
-    char dirName[256];
-    char curDir[256];
-    char fileName[280];
-    GetCurrentDirectoryA(sizeof(curDir), curDir);
-    sprintf(dirName, "%s/Windows64/GameHDD/%s", curDir, m_szSaveUniqueName);
-    CreateDirectoryA(dirName, 0);
-    sprintf(fileName, "%s/saveData.ms", dirName);
+    auto curDir = fs::current_path();
+    fs::path dirPath = curDir / "Windows64" / "GameHDD" / m_szSaveUniqueName;
+    fs::create_directories(dirPath);
+    fs::path filePath = dirPath / "saveData.ms";
 
-    HANDLE h = CreateFileA(fileName, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-
-    DWORD bytesWritten = 0;
-    BOOL res = WriteFile(h, m_pSaveData, m_uiSaveSize, &bytesWritten, 0);
-    _ASSERT(res && bytesWritten == m_uiSaveSize);
-
-    CloseHandle(h);
+    std::ofstream file(filePath, std::ios::binary);
+    file.write(static_cast<const char*>(m_pSaveData), m_uiSaveSize);
 
     Func(lpParam, true);
 
@@ -294,14 +278,21 @@ C4JStorage::ESaveGameState CSaveGame::DeleteSaveData(PSAVE_INFO pSaveInfo, int (
 
 void CSaveGame::SetSaveUniqueFilename(char *szFilename)
 {
-    strcpy_s(m_szSaveUniqueName, szFilename);
+    snprintf(m_szSaveUniqueName, sizeof(m_szSaveUniqueName), "%s", szFilename);
 }
 
 void CSaveGame::CreateSaveUniqueName(void)
 {
-    _SYSTEMTIME UTCSysTime;
-    GetSystemTime(&UTCSysTime);
-
-    sprintf_s(m_szSaveUniqueName, sizeof(m_szSaveUniqueName), "%4d%02d%02d%02d%02d%02d", UTCSysTime.wYear, UTCSysTime.wMonth, UTCSysTime.wDay,
-              UTCSysTime.wHour, UTCSysTime.wMinute, UTCSysTime.wSecond);
+    auto now = std::chrono::system_clock::now();
+    auto time = std::chrono::system_clock::to_time_t(now);
+    struct tm tm_buf;
+#ifdef _WIN32
+    gmtime_s(&tm_buf, &time);
+#else
+    gmtime_r(&time, &tm_buf);
+#endif
+    snprintf(m_szSaveUniqueName, sizeof(m_szSaveUniqueName),
+             "%4d%02d%02d%02d%02d%02d",
+             tm_buf.tm_year + 1900, tm_buf.tm_mon + 1, tm_buf.tm_mday,
+             tm_buf.tm_hour, tm_buf.tm_min, tm_buf.tm_sec);
 }

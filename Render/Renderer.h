@@ -26,6 +26,7 @@ SOFTWARE.
 #include "4JLibs/4J_Render.h"
 #include "Profiler.h"
 #include <cstdint>
+#include <mutex>
 #include <unordered_map>
 #include <vector>
 
@@ -410,7 +411,7 @@ public:
     };
 
     static DWORD tlsIdx;
-    static _RTL_CRITICAL_SECTION totalAllocCS;
+    static std::mutex totalAllocMutex;
     static DWORD s_auiWidths[];
     static DWORD s_auiHeights[];
     static DXGI_FORMAT textureFormats[];
@@ -443,7 +444,7 @@ public:
     DWORD presentCount;
     BYTE rendererFlag0;
     BYTE paddingAfterRendererFlag0[3];
-    _RTL_CRITICAL_SECTION m_commandBufferCS;
+    std::mutex m_commandBufferMutex;
     DWORD activeVertexType;
     DWORD activePixelType;
     C4JRender::eViewportType m_ViewportType;

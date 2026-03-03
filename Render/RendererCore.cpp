@@ -29,7 +29,7 @@ SOFTWARE.
 Renderer InternalRenderManager;
 
 DWORD Renderer::tlsIdx = TlsAlloc();
-_RTL_CRITICAL_SECTION Renderer::totalAllocCS = {};
+std::mutex Renderer::totalAllocMutex;
 
 DWORD Renderer::s_auiWidths[]  = { 1920, 512, 256, 128, 64, 0 };
 DWORD Renderer::s_auiHeights[] = { 1080, 512, 256, 128, 64 };
@@ -488,8 +488,6 @@ void Renderer::Initialise(ID3D11Device *pDevice, IDXGISwapChain *pSwapChain)
     StateSetVertexTextureUV(0.0f, 0.0f);
     TextureBindVertex(-1);
 
-    InitializeCriticalSection(&m_commandBufferCS);
-
     reservedRendererDword1 = 0;
     activeVertexType = -1;
     activePixelType = -1;
@@ -541,7 +539,6 @@ void Renderer::Initialise(ID3D11Device *pDevice, IDXGISwapChain *pSwapChain)
     m_pDevice->CreateBuffer(&fanIndexDesc, &fanIndexData, &fanIndexBuffer);
     delete[] fanIndices;
 
-    InitializeCriticalSection(&Renderer::totalAllocCS);
 }
 
 ID3D11DeviceContext *Renderer::InitialiseContext(bool fromPresent)

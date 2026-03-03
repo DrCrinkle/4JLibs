@@ -24,15 +24,13 @@ SOFTWARE.
 
 #include "INP_ForceFeedback.h"
 
+#include <chrono>
+
 void CForceFeedback::Initialise(int iInputStateC, unsigned char ucMapC, unsigned char ucActionC, unsigned char ucMenuActionC)
 {
     m_Effects = new FF_EFFECT[MAX_EFFECTS];
     m_EffectC = 0;
-
-    LARGE_INTEGER qwTicksPerSec;
-    QueryPerformanceFrequency(&qwTicksPerSec);
-
-    m_TicksPerSecond = qwTicksPerSec.LowPart;
+    m_TicksPerSecond = static_cast<float>(std::chrono::steady_clock::period::den);
     m_unkBool = 0;
 }
 
@@ -80,15 +78,13 @@ void CForceFeedback::PauseEventInstance(FF_EFFECT_INSTANCE *pEffectInst) {}
 void CForceFeedback::AddRumble(unsigned int uiPad, WORD leftMotorSpeed, WORD rightMotorSpeed, float fSeconds)
 {
     RUMBLE_EFFECT *pRumble = new RUMBLE_EFFECT();
-
-    LARGE_INTEGER qwCurrentTime;
-    QueryPerformanceCounter(&qwCurrentTime);
-
-    pRumble->m_TimeLeft = (m_TicksPerSecond * fSeconds) + qwCurrentTime.QuadPart;
+    auto now = std::chrono::steady_clock::now();
+    auto endTime = now + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+        std::chrono::duration<float>(fSeconds));
+    pRumble->m_TimeLeft = static_cast<uint64_t>(endTime.time_since_epoch().count());
     pRumble->m_RumbleData.wLeftMotorSpeed = leftMotorSpeed;
     pRumble->m_RumbleData.wRightMotorSpeed = rightMotorSpeed;
     pRumble->m_Pad = uiPad;
-
     m_RumbleList.AddToTail(pRumble);
 }
 
@@ -102,32 +98,27 @@ void CForceFeedback::Tick(void)
         }
     }
 
-    LARGE_INTEGER qwCurrentTime;
-    QueryPerformanceCounter(&qwCurrentTime);
+    auto now = std::chrono::steady_clock::now();
+    uint64_t nowTicks = static_cast<uint64_t>(now.time_since_epoch().count());
 
     LinkedList::_LL_NODE *pRumbleNode = m_RumbleList.m_Head;
     while (pRumbleNode)
     {
-        if (pRumbleNode->GetDataAs<RUMBLE_EFFECT>()->m_TimeLeft <= qwCurrentTime.QuadPart)
+        if (pRumbleNode->GetDataAs<RUMBLE_EFFECT>()->m_TimeLeft <= nowTicks)
         {
             RUMBLE_EFFECT *pRumble = pRumbleNode->GetDataAs<RUMBLE_EFFECT>();
-
             pRumble->m_RumbleData.wLeftMotorSpeed = 0;
             pRumble->m_RumbleData.wRightMotorSpeed = 0;
-
-            XInputSetState(pRumble->m_Pad, &pRumble->m_RumbleData);
-
+            // SDL3 rumble would be stopped here if we had a reference to the gamepad
             m_RumbleList.RemoveNode(pRumbleNode);
-
             LinkedList::_LL_NODE *pTemp = pRumbleNode;
             pRumbleNode = pRumbleNode->m_Next;
-
             delete pTemp->GetDataAs<RUMBLE_EFFECT>();
             delete pTemp;
         }
         else
         {
-            XInputSetState(pRumbleNode->GetDataAs<RUMBLE_EFFECT>()->m_Pad, &pRumbleNode->GetDataAs<RUMBLE_EFFECT>()->m_RumbleData);
+            // SDL3 rumble would be applied here
             pRumbleNode = pRumbleNode->m_Next;
         }
     }

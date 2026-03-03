@@ -1,9 +1,14 @@
 #pragma once
 
 #include "Platform.h"
+#include <cstdlib>
 
+#ifdef _WIN32
 #include <d3d11.h>
 #include <d3d11_1.h>
+#else
+#include "D3D11Stubs.h"
+#endif
 
 class ImageFileBuffer 
 {

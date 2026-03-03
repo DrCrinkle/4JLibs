@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25 FATAL_ERROR)
 
-project(4JLibs.Windows.Input LANGUAGES CXX)
+project(4JLibs.${FOURJ_PLATFORM}.Input LANGUAGES CXX)
 
 add_library(${PROJECT_NAME} STATIC
     4J_Input.cpp
@@ -16,6 +16,8 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/include
 )
+
+target_link_libraries(${PROJECT_NAME} PRIVATE SDL3::SDL3)
 
 target_precompile_headers(${PROJECT_NAME} PRIVATE
     stdafx.h
